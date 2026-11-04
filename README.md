@@ -1,64 +1,111 @@
-# Shopping List
+# Stride
 
-A simple shopping list Android app built with **Kotlin** and **Jetpack Compose**. This is a small learning project created while practicing Kotlin, Android Studio, and Jetpack Compose.
+A location-based travel planning Android application built with **Kotlin** and **Jetpack Compose**. Stride integrates Google Maps and device location services to provide location-aware functionality through a modern, multi-screen interface.
 
 ## About the App
 
-Shopping List is a small and simple app for keeping track of the things you need to buy.
+Stride is an Android application focused on exploring and working with real-world locations. It combines Google Maps integration, device location access, and address lookup with a structured application architecture.
 
-You can:
-
-* Add new items to your list
-* Edit existing items
-* Delete items you no longer need
-
-The goal of this project was to learn and practice Android app development, especially working with state and lists in Jetpack Compose, rather than build a large or complex application.
+Originally started as a simple Shopping List application, the project has evolved into a location-based application with multiple screens, navigation, and ViewModel-based state management.
 
 ## Features
 
-* Simple single-screen interface
-* Add new shopping list items
-* Edit items
-* Delete items
-* Instant list updates
-* Light mode with custom colors
-* Dark mode with custom colors
-* Built using Jetpack Compose
+* Google Maps integration for viewing and interacting with locations
+* Access to the device's current location
+* Location-based functionality
+* Address lookup using geographic coordinates
+* Navigation between multiple application screens
+* ViewModel-based state management
+* Modern multi-screen interface
+* Light and dark theme support
+* Built using Kotlin and Jetpack Compose
 
 ## Built With
 
-* **Kotlin**
-* **Jetpack Compose**
-* **Android Studio**
-* **Gradle**
+* **Kotlin** – Primary programming language
+* **Jetpack Compose** – Modern declarative UI toolkit
+* **Android Studio** – Android development environment
+* **ViewModel** – UI state and application logic management
+* **Navigation** – Navigation between application screens
+* **Google Maps** – Map integration and location visualization
+* **Gradle** – Build automation
 
-## App Structure
+## App Architecture
 
-The app intentionally keeps the interface simple:
+Stride uses a structured Android application architecture rather than the original single-screen approach.
 
-* One heading
-* One input field for adding items
-* One list showing all shopping items
-* Edit and delete actions for each item
+The application introduces:
 
-There are no multiple tabs, pages, or complicated navigation flows.
+* Multiple screens with dedicated responsibilities
+* Navigation between application screens
+* ViewModels for managing UI state and application logic
+* Separation of UI components and application logic
+* Android location services
+* Google Maps integration
+
+## API Configuration
+
+Stride uses the Google Maps API, which requires an API key to enable map functionality.
+
+For security reasons, API keys are not included in the repository. Developers must configure their own API key before running the project.
+
+### Setup
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/Shaahmir/Stride.git
+   cd Stride
+   ```
+
+2. Create your local configuration file by copying the example:
+
+   **Windows (PowerShell):**
+
+   ```powershell
+   Copy-Item local.properties.example local.properties
+   ```
+
+   **macOS / Linux:**
+
+   ```bash
+   cp local.properties.example local.properties
+   ```
+
+3. Open `local.properties` and add your Google Maps API key:
+
+   ```properties
+   sdk.dir=
+   GOOGLE_MAPS_API_KEY=YOUR_GOOGLE_MAPS_API_KEY
+   ```
+
+4. Replace `YOUR_GOOGLE_MAPS_API_KEY` with your own Google Maps API key.
+
+5. Configure the Android SDK path in `sdk.dir` if it is not already configured by Android Studio.
+
+**Important:**
+* Never commit your `local.properties` file or expose your API key publicly.
+* `local.properties` is intended to remain local to your development environment.
+* Make sure the required Google Maps APIs are enabled for your Google Cloud project.
 
 ## Download
 
 Download the latest APK from the GitHub Releases page:
 
-**[Download Latest APK](https://github.com/Shaahmir/Shopping-List/releases/latest)**
+**[Download Latest APK](https://github.com/Shaahmir/Stride/releases/latest)**
 
 ## Running the Project
 
 Clone the repository:
 
 ```bash
-git clone https://github.com/Shaahmir/Shopping-List.git
-cd Shopping-List
+git clone https://github.com/Shaahmir/Stride.git
+cd Stride
 ```
 
-Then open the project in **Android Studio** and allow Gradle to sync.
+Follow the [API Configuration](#api-configuration) instructions before building the application.
+
+Open the project in **Android Studio** and allow Gradle to sync.
 
 You can also build the project from the command line.
 
@@ -74,21 +121,40 @@ You can also build the project from the command line.
 ./gradlew assembleDebug
 ```
 
+The generated debug APK will be available inside:
+
+```text
+app/build/outputs/apk/debug/
+```
+
 ## Learning Project
 
-This project was created while learning:
+This project is part of my journey into Android development and provides practical experience with:
 
-* Kotlin basics for Android
-* Jetpack Compose UI
-* Compose state and user input
-* Working with lists in Compose
-* Adding, editing, and deleting items (CRUD logic)
+* Kotlin for Android development
+* Jetpack Compose UI development
+* Compose state management
+* ViewModel and UI state architecture
+* Multi-screen application development
+* Navigation between screens
+* Google Maps integration
+* Android location services
+* Working with geographic coordinates and address lookup
 * Light and dark themes
-* Android project structure
-* Gradle and Git/GitHub
+* Android project structure and Gradle
+* API key and local configuration management
+* Git and GitHub version control
 
-It is intentionally a small project and may grow as I continue learning Android development.
+The project continues to evolve as I explore modern Android development practices and build more advanced applications.
+
+## Project History
+
+Stride originally started as **Shopping List**, a simple single-screen application for managing shopping items.
+
+With version 2.0.0, the project underwent a major transformation, introducing location-based functionality, Google Maps integration, navigation, and a more structured application architecture.
+
+Previous releases remain available in the project's GitHub Releases history.
 
 ## License
 
-This project is currently available for learning and educational purposes.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
