@@ -1,4 +1,4 @@
-package com.app.shoppinglist
+package com.app.stride
 
 import org.junit.Test
 

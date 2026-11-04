@@ -1,4 +1,4 @@
-package com.app.shoppinglist.ui.theme
+package com.app.stride.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

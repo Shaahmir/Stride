@@ -1,5 +1,11 @@
-package com.app.shoppinglist
+package com.app.stride
 
+import android.Manifest
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,8 +35,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,8 +47,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.navigation.NavController
 
 val bgLight = 0xFFF7F5F0
 val fgLight = 0xFF1C1B19
@@ -49,13 +57,53 @@ val fgLight = 0xFF1C1B19
 val bgDark = 0xFF161513
 val fgDark = 0xFFEDEAE3
 
-@Composable
-fun ShoppingList() {
+data class ItemDataClass (
+    val id: Int,
+    val name: String,
+    val quantity: Int,
+    val isEditing: Boolean = false,
+    var address: String = ""
+)
 
-    var listItems by remember { mutableStateOf(listOf<ItemDataClass>()) }
+@Composable
+fun Stride(
+    locationUtils: LocationUtils,
+    viewModel: LocationViewModel,
+    navController: NavController,
+    context: Context
+) {
+
+    var listItems by viewModel::items
+    var itemName by viewModel::itemName
+    var itemQuantity by viewModel::itemQuantity
     var showInput by remember { mutableStateOf(false) }
-    var itemName by remember { mutableStateOf("") }
-    var itemQuantity by remember { mutableStateOf("1") }
+
+    val requestPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+        onResult = { permissions ->
+            if (permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true || permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true){
+                locationUtils.requestLocationUpdates(viewModel = viewModel)
+            } else {
+                val rationaleRequired = ActivityCompat.shouldShowRequestPermissionRationale(
+                    context as MainActivity,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+                if (rationaleRequired){
+                    Toast.makeText(
+                        context,
+                        "Location permission is required for this!",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Location permission is required for this, Please enable it in settings!",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    )
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -65,7 +113,7 @@ fun ShoppingList() {
         Column (modifier = Modifier.padding(16.dp, 64.dp, 16.dp, 16.dp)) {
 
             Text(
-                "List",
+                "Strides",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 6.dp)
@@ -73,35 +121,39 @@ fun ShoppingList() {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                items(listItems){ item ->
-                    ListColumn(
-                        item,
-                        {
-                            listItems = listItems.map{
-                                if (it.id == item.id) it.copy(isEditing = true) else it
+            if (listItems.isEmpty()){
+                NoStride(modifier = Modifier.weight(1f))
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    items(listItems){ item ->
+                        ListColumn(
+                            item,
+                            {
+                                listItems = listItems.map{
+                                    if (it.id == item.id) it.copy(isEditing = true) else it
+                                }
+                            },
+                            {
+                                listItems = listItems.filter {it.id != item.id}
                             }
-                        },
-                        {
-                            listItems = listItems.filter {it.id != item.id}
-                        }
-                    )
-                    ItemEdit(
-                        item,
-                        {
-                        listItems = listItems.map{
-                            if (it.id == item.id) it.copy(isEditing = false) else it
-                        }
-                        },
-                        { newName, newQuantity ->
+                        )
+                        ItemEdit(
+                            item,
+                            {
                             listItems = listItems.map{
-                                if (it.id == item.id) it.copy(name = newName, quantity = newQuantity, isEditing = false) else it
+                                if (it.id == item.id) it.copy(isEditing = false) else it
                             }
-                        }
-                    )
+                            },
+                            { newName, newQuantity ->
+                                listItems = listItems.map{
+                                    if (it.id == item.id) it.copy(name = newName, quantity = newQuantity, isEditing = false) else it
+                                }
+                            }
+                        )
+                    }
                 }
             }
 
@@ -110,7 +162,6 @@ fun ShoppingList() {
                     onDismissRequest = {showInput = false},
                     confirmButton = {
                         Row {
-
                             Button(
                                 onClick = {showInput = false},
                                 colors = ButtonDefaults.buttonColors(
@@ -126,15 +177,8 @@ fun ShoppingList() {
                             Button(
                                 onClick = {
                                     if (itemName.isNotBlank()){
-                                        val newItem = ItemDataClass(
-                                            id = listItems.size + 1,
-                                            name = itemName,
-                                            quantity = itemQuantity.toInt()
-                                        )
-
-                                        listItems += newItem
+                                        viewModel.addItem("")
                                         showInput = false
-                                        itemName = ""
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
@@ -148,7 +192,7 @@ fun ShoppingList() {
                     },
                     title = {
                         Text(
-                            "Add Item",
+                            "Add Stride",
                             modifier = Modifier.padding(bottom = 6.dp),
                             color = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
                         )
@@ -196,6 +240,34 @@ fun ShoppingList() {
                                     unfocusedPlaceholderColor = Color.Gray
                                 )
                             )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Button(
+                                onClick = {
+                                    if (locationUtils.hasLocationPermission(context)){
+                                       locationUtils.requestLocationUpdates(viewModel)
+                                        navController.navigate("LocationScreen"){
+                                            this.launchSingleTop = true
+                                        }
+                                    } else {
+                                        requestPermissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                                                Manifest.permission.ACCESS_FINE_LOCATION
+                                            )
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
+                                    contentColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
+                                )
+                            ){
+                                Text("Open Maps")
+                            }
+
                         }
                     },
                     containerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
@@ -218,19 +290,6 @@ fun ShoppingList() {
     }
 }
 
-@Preview
-@Composable
-fun ShoppingListPreview() {
-    ShoppingList()
-}
-
-data class ItemDataClass(
-    val id: Int,
-    val name: String,
-    val quantity: Int,
-    val isEditing: Boolean = false
-)
-
 @Composable
 fun ListColumn(
     item: ItemDataClass,
@@ -239,7 +298,7 @@ fun ListColumn(
 ) {
     Row(
         modifier = Modifier
-            .height(80.dp)
+            .heightIn(min = 80.dp)
             .fillMaxWidth()
             .border(
                 width = 0.8.dp,
@@ -249,15 +308,34 @@ fun ListColumn(
         , horizontalArrangement = Arrangement.Absolute.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)){
+
             Text(
                 text = item.name,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
             Text(item.quantity.toString())
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(R.drawable.cm_location),
+                    contentDescription = "Location",
+                    tint =  if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
+                    modifier = Modifier.size(15.dp)
+                )
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                Text(
+                    text = if (item.address.isBlank()) "No location specified!" else item.address,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
-        Row(){
+        Row(verticalAlignment = Alignment.CenterVertically){
             IconButton(onClick = onEditClick) {
                 Icon(
                     painter = painterResource(R.drawable.cm_edit),
@@ -332,5 +410,30 @@ fun ItemEdit(item: ItemDataClass, onDismiss: () -> Unit, onEditComplete: (String
                 }
             }
         )
+    }
+}
+
+@Composable
+fun NoStride(modifier: Modifier = Modifier) {
+    Box (
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column (
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.cm_no_stride),
+                contentDescription = "Not Found SVG",
+                modifier = Modifier.size(200.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Ready for your next Stride?"
+            )
+        }
     }
 }

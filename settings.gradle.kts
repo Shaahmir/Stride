@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Shopping List"
+rootProject.name = "Stride"
 include(":app")
