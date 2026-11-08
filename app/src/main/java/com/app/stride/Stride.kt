@@ -27,15 +27,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.navigation.NavController
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 
 val bgLight = 0xFFF7F5F0
 val fgLight = 0xFF1C1B19
@@ -57,10 +61,11 @@ val fgLight = 0xFF1C1B19
 val bgDark = 0xFF161513
 val fgDark = 0xFFEDEAE3
 
-data class ItemDataClass (
+data class StrideDataClass (
     val id: Int,
     val name: String,
-    val quantity: Int,
+    val timestamp: Int,
+    val unit: String = "",
     val isEditing: Boolean = false,
     var address: String = ""
 )
@@ -73,10 +78,16 @@ fun Stride(
     context: Context
 ) {
 
-    var listItems by viewModel::items
-    var itemName by viewModel::itemName
-    var itemQuantity by viewModel::itemQuantity
+    var strides by viewModel::strides
+    var name by viewModel::name
+    var timestamp by viewModel::timestamp
+    var unit by viewModel::unit
+
     var showInput by remember { mutableStateOf(false) }
+    var inputExpanded by remember { mutableStateOf(false) }
+
+    val bgAccent = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
+    val fgAccent  = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
 
     val requestPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -107,8 +118,8 @@ fun Stride(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-        contentColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
+        color = bgAccent,
+        contentColor = fgAccent
     ) {
         Column (modifier = Modifier.padding(16.dp, 64.dp, 16.dp, 16.dp)) {
 
@@ -121,35 +132,37 @@ fun Stride(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (listItems.isEmpty()){
+            if (strides.isEmpty()){
                 NoStride(modifier = Modifier.weight(1f))
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().weight(1f),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(listItems){ item ->
+                    items(strides){ item ->
                         ListColumn(
                             item,
                             {
-                                listItems = listItems.map{
+                                strides = strides.map{
                                     if (it.id == item.id) it.copy(isEditing = true) else it
                                 }
                             },
                             {
-                                listItems = listItems.filter {it.id != item.id}
+                                strides = strides.filter {it.id != item.id}
                             }
                         )
                         ItemEdit(
                             item,
                             {
-                            listItems = listItems.map{
+                            strides = strides.map{
                                 if (it.id == item.id) it.copy(isEditing = false) else it
                             }
                             },
                             { newName, newQuantity ->
-                                listItems = listItems.map{
-                                    if (it.id == item.id) it.copy(name = newName, quantity = newQuantity, isEditing = false) else it
+                                strides = strides.map{
+                                    if (it.id == item.id) it.copy(name = newName, timestamp = newQuantity, isEditing = false) else it
                                 }
                             }
                         )
@@ -165,8 +178,8 @@ fun Stride(
                             Button(
                                 onClick = {showInput = false},
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
-                                    contentColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
+                                    containerColor = fgAccent,
+                                    contentColor = bgAccent
                                 )
                             ){
                                 Text("Cancel")
@@ -176,14 +189,14 @@ fun Stride(
 
                             Button(
                                 onClick = {
-                                    if (itemName.isNotBlank()){
-                                        viewModel.addItem("")
+                                    if (name.isNotBlank()){
+                                        viewModel.addStride("")
                                         showInput = false
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
-                                    contentColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
+                                    containerColor = fgAccent,
+                                    contentColor = bgAccent
                                 )
                             ) {
                                 Text("Add")
@@ -194,25 +207,25 @@ fun Stride(
                         Text(
                             "Add Stride",
                             modifier = Modifier.padding(bottom = 6.dp),
-                            color = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
+                            fontWeight = FontWeight.Bold,
+                            color = bgAccent,
                         )
                     },
                     text = {
                         Column {
-
                             OutlinedTextField(
-                                value = itemName,
-                                onValueChange = {itemName = it},
+                                value = name,
+                                onValueChange = {name = it},
                                 singleLine = true,
                                 shape = RoundedCornerShape(8.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
-                                    unfocusedContainerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
-                                    focusedTextColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    unfocusedTextColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    focusedBorderColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    unfocusedBorderColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    cursorColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
+                                    focusedContainerColor = fgAccent,
+                                    unfocusedContainerColor = fgAccent,
+                                    focusedTextColor = bgAccent,
+                                    unfocusedTextColor = bgAccent,
+                                    focusedBorderColor = bgAccent,
+                                    unfocusedBorderColor = bgAccent,
+                                    cursorColor = bgAccent,
                                     focusedPlaceholderColor = Color.Gray,
                                     unfocusedPlaceholderColor = Color.Gray
                                 )
@@ -220,28 +233,75 @@ fun Stride(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            OutlinedTextField(
-                                value = itemQuantity,
-                                onValueChange = {itemQuantity = it},
-                                singleLine = true,
-                                shape = RoundedCornerShape(8.dp),
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number
-                                ),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
-                                    unfocusedContainerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
-                                    focusedTextColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    unfocusedTextColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    focusedBorderColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    unfocusedBorderColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    cursorColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    focusedPlaceholderColor = Color.Gray,
-                                    unfocusedPlaceholderColor = Color.Gray
+                            Row (modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = timestamp,
+                                    onValueChange = {timestamp = it},
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(50.dp),
+                                    modifier = Modifier.weight(0.3f).height(47.dp).padding(0.dp),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number
+                                    ),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = fgAccent,
+                                        unfocusedContainerColor = fgAccent,
+                                        focusedTextColor = bgAccent,
+                                        unfocusedTextColor = bgAccent,
+                                        focusedBorderColor = bgAccent,
+                                        unfocusedBorderColor = bgAccent,
+                                        cursorColor = bgAccent,
+                                        focusedPlaceholderColor = Color.Gray,
+                                        unfocusedPlaceholderColor = Color.Gray
+                                    )
                                 )
-                            )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+
+                                Box(modifier = Modifier.weight(0.7f).height(47.dp)) {
+                                    Button(
+                                        onClick = { inputExpanded = true },
+                                        modifier = Modifier.fillMaxSize(),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = bgAccent,
+                                            contentColor = if (isSystemInDarkTheme()) Color(bgLight) else Color(bgDark)
+                                        )
+                                    ){
+                                        Text(unit)
+                                        Icon(
+                                            Icons.Default.ArrowDropDown,
+                                            contentDescription = "Arrow Down"
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = inputExpanded,
+                                        onDismissRequest = { inputExpanded = false },
+                                        containerColor = fgAccent
+                                    ) {
+                                        DropdownMenuItem(text = { Text("Minutes") }, onClick = {
+                                            unit = "Minutes"
+                                            inputExpanded = false
+                                        }, colors = MenuDefaults.itemColors(textColor = bgAccent))
+
+                                        DropdownMenuItem(text = { Text("Hours") }, onClick = {
+                                            unit = "Hours"
+                                            inputExpanded = false
+                                        }, colors = MenuDefaults.itemColors(textColor = bgAccent))
+
+                                        DropdownMenuItem(text = { Text("Days") }, onClick = {
+                                            unit = "Days"
+                                            inputExpanded = false
+                                        }, colors = MenuDefaults.itemColors(textColor = bgAccent))
+
+                                        DropdownMenuItem(text = { Text("Months") }, onClick = {
+                                            unit = "Months"
+                                            inputExpanded = false
+                                        }, colors = MenuDefaults.itemColors(textColor = bgAccent))
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
 
                             Button(
                                 onClick = {
@@ -261,8 +321,8 @@ fun Stride(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight),
-                                    contentColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
+                                    containerColor = bgAccent,
+                                    contentColor = fgAccent
                                 )
                             ){
                                 Text("Open Maps")
@@ -270,7 +330,7 @@ fun Stride(
 
                         }
                     },
-                    containerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
+                    containerColor = fgAccent
                 )
             }
 
@@ -279,8 +339,8 @@ fun Stride(
                     onClick = { showInput = true },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
-                        contentColor = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
+                        containerColor = fgAccent,
+                        contentColor = bgAccent
                     )
                 ){
                     Text("Add")
@@ -292,10 +352,12 @@ fun Stride(
 
 @Composable
 fun ListColumn(
-    item: ItemDataClass,
+    item: StrideDataClass,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    val fgAccent = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
+
     Row(
         modifier = Modifier
             .heightIn(min = 80.dp)
@@ -303,7 +365,8 @@ fun ListColumn(
             .border(
                 width = 0.8.dp,
                 color = Color.Gray,
-                shape = RoundedCornerShape(8.dp))
+                shape = RoundedCornerShape(8.dp)
+            )
             .padding(16.dp)
         , horizontalArrangement = Arrangement.Absolute.SpaceBetween
     ) {
@@ -315,13 +378,16 @@ fun ListColumn(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Text(item.quantity.toString())
+            Row {
+                Text(item.timestamp.toString())
+                Text(" " + item.unit)
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painter = painterResource(R.drawable.cm_location),
                     contentDescription = "Location",
-                    tint =  if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
+                    tint =  fgAccent,
                     modifier = Modifier.size(15.dp)
                 )
 
@@ -340,7 +406,7 @@ fun ListColumn(
                 Icon(
                     painter = painterResource(R.drawable.cm_edit),
                     contentDescription = "Edit",
-                    tint =  if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
+                    tint =  fgAccent,
                     modifier = Modifier.size(50.dp)
                 )
             }
@@ -348,7 +414,7 @@ fun ListColumn(
                 Icon(
                     painter = painterResource(R.drawable.cm_delete),
                     contentDescription = "Edit",
-                    tint =  if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight),
+                    tint =  fgAccent,
                     modifier = Modifier.size(35.dp)
                 )
             }
@@ -357,18 +423,26 @@ fun ListColumn(
 }
 
 @Composable
-fun ItemEdit(item: ItemDataClass, onDismiss: () -> Unit, onEditComplete: (String, Int) -> Unit){
+fun ItemEdit(item: StrideDataClass, onDismiss: () -> Unit, onEditComplete: (String, Int) -> Unit){
 
     var editedName by remember { mutableStateOf(item.name) }
-    var editedQuantity by remember { mutableStateOf(item.quantity.toString()) }
+    var editedQuantity by remember { mutableStateOf(item.timestamp.toString()) }
+
+    val bgAccent = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
+    val fgAccent = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
 
     if (item.isEditing){
         AlertDialog(
             onDismissRequest = onDismiss,
             confirmButton = {
                 Row {
-
-                    Button(onClick = onDismiss){
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = fgAccent,
+                            contentColor = bgAccent
+                        )
+                    ){
                         Text("Cancel")
                     }
 
@@ -380,20 +454,41 @@ fun ItemEdit(item: ItemDataClass, onDismiss: () -> Unit, onEditComplete: (String
                                 onEditComplete(editedName, editedQuantity.toIntOrNull() ?: 1)
                             }
                         },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = fgAccent,
+                            contentColor = bgAccent
+                        )
                     ) {
                         Text("Edit")
                     }
                 }
             },
-            title = { Text("Edit Item", modifier = Modifier.padding(bottom = 6.dp)) },
+            title = {
+                Text(
+                    "Edit Stride",
+                    modifier = Modifier.padding(bottom = 6.dp),
+                    fontWeight = FontWeight.Bold,
+                    color = bgAccent,
+                )
+            },
             text = {
                 Column {
-
                     OutlinedTextField(
                         value = editedName,
                         onValueChange = {editedName = it},
                         singleLine = true,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = fgAccent,
+                            unfocusedContainerColor = fgAccent,
+                            focusedTextColor = bgAccent,
+                            unfocusedTextColor = bgAccent,
+                            focusedBorderColor = bgAccent,
+                            unfocusedBorderColor = bgAccent,
+                            cursorColor = bgAccent,
+                            focusedPlaceholderColor = Color.Gray,
+                            unfocusedPlaceholderColor = Color.Gray
+                        )
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -405,10 +500,22 @@ fun ItemEdit(item: ItemDataClass, onDismiss: () -> Unit, onEditComplete: (String
                         shape = RoundedCornerShape(8.dp),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = fgAccent,
+                            unfocusedContainerColor = fgAccent,
+                            focusedTextColor = bgAccent,
+                            unfocusedTextColor = bgAccent,
+                            focusedBorderColor = bgAccent,
+                            unfocusedBorderColor = bgAccent,
+                            cursorColor = bgAccent,
+                            focusedPlaceholderColor = Color.Gray,
+                            unfocusedPlaceholderColor = Color.Gray
                         )
                     )
                 }
-            }
+            },
+            containerColor = fgAccent
         )
     }
 }

@@ -13,29 +13,32 @@ class LocationViewModel : ViewModel() {
     private val _location = mutableStateOf<LocationData?>(null)
     val location: State<LocationData?> = _location
 
-    var items by mutableStateOf(listOf<ItemDataClass>())
-    var itemName by mutableStateOf("")
-    var itemQuantity by mutableStateOf("1")
+    var strides by mutableStateOf(listOf<StrideDataClass>())
+    var name by mutableStateOf("")
+    var timestamp by mutableStateOf("1")
+    var unit by mutableStateOf("Minutes")
 
     fun updateLocation (newLocation: LocationData) {
         _location.value = newLocation
     }
 
-    fun addItem(address: String): Int {
-        val id = (items.maxOfOrNull { it.id } ?: 0) + 1
-        items += ItemDataClass(
+    fun addStride(address: String): Int {
+        val id = (strides.maxOfOrNull { it.id } ?: 0) + 1
+        strides += StrideDataClass(
             id,
-            itemName.ifBlank { "Item" },
-            itemQuantity.toIntOrNull() ?: 1,
+            name.ifBlank { "No name" },
+            timestamp.toIntOrNull() ?: 1,
+            unit = unit,
             address = address
         )
-        itemName = ""
-        itemQuantity = "1"
+        name = ""
+        timestamp = "1"
+        unit = "Minutes"
         return id
     }
 
     fun fetchAddress (location: LocationData) {
-        val id = addItem("Finding address...")
+        val id = addStride("Finding location...")
         viewModelScope.launch {
             val address = try {
                 RetroFitClient.create()
@@ -49,7 +52,7 @@ class LocationViewModel : ViewModel() {
                 null
             }
 
-            items = items.map {
+            strides = strides.map {
                 if (it.id == id){ it.copy(address = address ?: "No location provided!") }
                 else { it }
             }
