@@ -6,7 +6,7 @@ A location-based travel planning Android application built with **Kotlin** and *
 
 Stride is an Android application focused on exploring and working with real-world locations. It combines Google Maps integration, device location access, and address lookup with a structured application architecture.
 
-Originally started as a simple Shopping List application, the project has evolved into a location-based application with multiple screens, navigation, and ViewModel-based state management.
+Originally started as a simple Shopping List application, the project has evolved into a location-based application with multiple screens, navigation, and ViewModel-based state management. It also provides flexible date and time range selection, along with comprehensive editing capabilities for managing entries.
 
 ## Features
 
@@ -14,6 +14,9 @@ Originally started as a simple Shopping List application, the project has evolve
 * Access to the device's current location
 * Location-based functionality
 * Address lookup using geographic coordinates
+* Time range selection for specifying start and end times
+* Date range selection for specifying start and end dates
+* Complete entry editing, including name, date, time, and location
 * Navigation between multiple application screens
 * ViewModel-based state management
 * Modern multi-screen interface
@@ -107,7 +110,7 @@ Follow the [API Configuration](#api-configuration) instructions before building 
 
 Open the project in **Android Studio** and allow Gradle to sync.
 
-You can also build the project from the command line.
+The project can also be built from the command line.
 
 ### Windows
 
@@ -127,9 +130,9 @@ The generated debug APK will be available inside:
 app/build/outputs/apk/debug/
 ```
 
-## Learning Project
+## Development Scope
 
-This project is part of my journey into Android development and provides practical experience with:
+The project covers the following Android development concepts and technologies:
 
 * Kotlin for Android development
 * Jetpack Compose UI development
@@ -140,18 +143,22 @@ This project is part of my journey into Android development and provides practic
 * Google Maps integration
 * Android location services
 * Working with geographic coordinates and address lookup
+* Date and time range selection
+* Entry creation and comprehensive editing
 * Light and dark themes
 * Android project structure and Gradle
 * API key and local configuration management
 * Git and GitHub version control
 
-The project continues to evolve as I explore modern Android development practices and build more advanced applications.
+The project continues to evolve with improvements to its functionality, user experience, and application architecture.
 
 ## Project History
 
 Stride originally started as **Shopping List**, a simple single-screen application for managing shopping items.
 
 With version 2.0.0, the project underwent a major transformation, introducing location-based functionality, Google Maps integration, navigation, and a more structured application architecture.
+
+Version 2.1.0 further improves entry management with date and time range selection, expanded editing capabilities, and a refreshed application logo.
 
 Previous releases remain available in the project's GitHub Releases history.
 
