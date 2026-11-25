@@ -3,7 +3,9 @@ package com.app.stride
 import android.util.Log
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,8 +17,11 @@ class LocationViewModel : ViewModel() {
 
     var strides by mutableStateOf(listOf<StrideDataClass>())
     var name by mutableStateOf("")
-    var timestamp by mutableStateOf("1")
-    var unit by mutableStateOf("Minutes")
+    var startTime by mutableStateOf("Start")
+    var endTime by mutableStateOf("End")
+
+    var startDate by mutableStateOf<Long?>(null)
+    var endDate by mutableStateOf<Long?>(null)
 
     fun updateLocation (newLocation: LocationData) {
         _location.value = newLocation
@@ -27,13 +32,17 @@ class LocationViewModel : ViewModel() {
         strides += StrideDataClass(
             id,
             name.ifBlank { "No name" },
-            timestamp.toIntOrNull() ?: 1,
-            unit = unit,
+            startTime = startTime,
+            endTime = endTime,
+            startDate = startDate,
+            endDate = endDate,
             address = address
         )
         name = ""
-        timestamp = "1"
-        unit = "Minutes"
+        startTime = "Start"
+        endTime = "End"
+        startDate = null
+        endDate = null
         return id
     }
 

@@ -2,7 +2,9 @@ package com.app.stride
 
 import android.Manifest
 import android.content.Context
+import android.icu.util.Calendar
 import android.widget.Toast
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -23,16 +25,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -47,13 +45,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.navigation.NavController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DateRangePickerState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.TimePickerState
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.material3.rememberTimePickerState
+import java.text.SimpleDateFormat
+import java.util.Date
+import androidx.compose.ui.platform.LocalLocale
 
 val bgLight = 0xFFF7F5F0
 val fgLight = 0xFF1C1B19
@@ -64,8 +75,10 @@ val fgDark = 0xFFEDEAE3
 data class StrideDataClass (
     val id: Int,
     val name: String,
-    val timestamp: Int,
-    val unit: String = "",
+    val startTime: String,
+    val endTime: String,
+    val startDate: Long?,
+    val endDate: Long?,
     val isEditing: Boolean = false,
     var address: String = ""
 )
@@ -80,14 +93,35 @@ fun Stride(
 
     var strides by viewModel::strides
     var name by viewModel::name
-    var timestamp by viewModel::timestamp
-    var unit by viewModel::unit
+
+    var startTime by viewModel::startTime
+    var endTime by viewModel::endTime
+
+    var startDate by viewModel::startDate
+    var endDate by viewModel::endDate
 
     var showInput by remember { mutableStateOf(false) }
-    var inputExpanded by remember { mutableStateOf(false) }
+
+    var showTimePicker by remember { mutableStateOf(false) }
+    val currentTime = Calendar.getInstance()
+    var pickingStart by remember { mutableStateOf(true) }
+
+    val timePickerState = rememberTimePickerState(
+        initialHour = currentTime.get(Calendar.HOUR_OF_DAY),
+        initialMinute = currentTime.get(Calendar.MINUTE)
+    )
+
+    var showDatePicker by remember { mutableStateOf(false) }
+    val datePickerState = rememberDateRangePickerState()
+    val dateFormat = SimpleDateFormat("dd-MM-yyyy", LocalLocale.current.platformLocale)
+
+    val displayStart = startDate?.let { dateFormat.format(Date(it)) } ?: ""
+    val displayEnd = endDate?.let { dateFormat.format(Date(it)) } ?: ""
 
     val bgAccent = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
     val fgAccent  = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
+
+    var editingId by remember { mutableStateOf<Int?>(null) }
 
     val requestPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -145,198 +179,84 @@ fun Stride(
                         ListColumn(
                             item,
                             {
-                                strides = strides.map{
-                                    if (it.id == item.id) it.copy(isEditing = true) else it
-                                }
+                                name = item.name
+                                startTime = item.startTime
+                                endTime = item.endTime
+                                startDate = item.startDate
+                                endDate = item.endDate
+                                editingId = item.id
+                                showInput = true
                             },
                             {
                                 strides = strides.filter {it.id != item.id}
-                            }
-                        )
-                        ItemEdit(
-                            item,
-                            {
-                            strides = strides.map{
-                                if (it.id == item.id) it.copy(isEditing = false) else it
-                            }
-                            },
-                            { newName, newQuantity ->
-                                strides = strides.map{
-                                    if (it.id == item.id) it.copy(name = newName, timestamp = newQuantity, isEditing = false) else it
-                                }
                             }
                         )
                     }
                 }
             }
 
-            if(showInput){
-                AlertDialog(
-                    onDismissRequest = {showInput = false},
-                    confirmButton = {
-                        Row {
-                            Button(
-                                onClick = {showInput = false},
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = fgAccent,
-                                    contentColor = bgAccent
-                                )
-                            ){
-                                Text("Cancel")
-                            }
+            if (showInput){
+                StrideForm(
+                    name,
+                    viewModel,
 
-                            Spacer(modifier = Modifier.width(8.dp))
+                    startTime,
+                    endTime,
+                    pickingStart,
+                    showTimePicker,
+                    timePickerState,
 
-                            Button(
-                                onClick = {
-                                    if (name.isNotBlank()){
-                                        viewModel.addStride("")
-                                        showInput = false
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = fgAccent,
-                                    contentColor = bgAccent
-                                )
-                            ) {
-                                Text("Add")
+                    displayStart,
+                    displayEnd,
+                    showDatePicker,
+                    datePickerState,
+
+                    locationUtils,
+                    navController,
+                    requestPermissionLauncher,
+                    context,
+
+                    onDismiss = { showInput = false; editingId = null },
+                    onConfirm = {
+                        if (editingId == null){
+                            viewModel.addStride("")
+                        } else {
+                            strides = strides.map {
+                                if (it.id == editingId) it.copy(
+                                    name = name,
+                                    startTime = startTime,
+                                    endTime = endTime,
+                                    startDate = startDate,
+                                    endDate = endDate
+                                ) else it
                             }
                         }
                     },
-                    title = {
-                        Text(
-                            "Add Stride",
-                            modifier = Modifier.padding(bottom = 6.dp),
-                            fontWeight = FontWeight.Bold,
-                            color = bgAccent,
-                        )
-                    },
-                    text = {
-                        Column {
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = {name = it},
-                                singleLine = true,
-                                shape = RoundedCornerShape(8.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = fgAccent,
-                                    unfocusedContainerColor = fgAccent,
-                                    focusedTextColor = bgAccent,
-                                    unfocusedTextColor = bgAccent,
-                                    focusedBorderColor = bgAccent,
-                                    unfocusedBorderColor = bgAccent,
-                                    cursorColor = bgAccent,
-                                    focusedPlaceholderColor = Color.Gray,
-                                    unfocusedPlaceholderColor = Color.Gray
-                                )
-                            )
+                    onNameChange = { name = it },
+                    updateShowTimePicker = { showTimePicker = it },
+                    updatePickingStart = { pickingStart = it },
+                    updateShowDatePicker = { showDatePicker = it },
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                    updateStartTime = { startTime = it },
+                    updateEndTime = { endTime = it },
+                    updateStartDate = { startDate = it },
+                    updateEndDate = { endDate = it },
 
-                            Row (modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = timestamp,
-                                    onValueChange = {timestamp = it},
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(50.dp),
-                                    modifier = Modifier.weight(0.3f).height(47.dp).padding(0.dp),
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Number
-                                    ),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = fgAccent,
-                                        unfocusedContainerColor = fgAccent,
-                                        focusedTextColor = bgAccent,
-                                        unfocusedTextColor = bgAccent,
-                                        focusedBorderColor = bgAccent,
-                                        unfocusedBorderColor = bgAccent,
-                                        cursorColor = bgAccent,
-                                        focusedPlaceholderColor = Color.Gray,
-                                        unfocusedPlaceholderColor = Color.Gray
-                                    )
-                                )
-
-                                Spacer(modifier = Modifier.width(10.dp))
-
-                                Box(modifier = Modifier.weight(0.7f).height(47.dp)) {
-                                    Button(
-                                        onClick = { inputExpanded = true },
-                                        modifier = Modifier.fillMaxSize(),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = bgAccent,
-                                            contentColor = if (isSystemInDarkTheme()) Color(bgLight) else Color(bgDark)
-                                        )
-                                    ){
-                                        Text(unit)
-                                        Icon(
-                                            Icons.Default.ArrowDropDown,
-                                            contentDescription = "Arrow Down"
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = inputExpanded,
-                                        onDismissRequest = { inputExpanded = false },
-                                        containerColor = fgAccent
-                                    ) {
-                                        DropdownMenuItem(text = { Text("Minutes") }, onClick = {
-                                            unit = "Minutes"
-                                            inputExpanded = false
-                                        }, colors = MenuDefaults.itemColors(textColor = bgAccent))
-
-                                        DropdownMenuItem(text = { Text("Hours") }, onClick = {
-                                            unit = "Hours"
-                                            inputExpanded = false
-                                        }, colors = MenuDefaults.itemColors(textColor = bgAccent))
-
-                                        DropdownMenuItem(text = { Text("Days") }, onClick = {
-                                            unit = "Days"
-                                            inputExpanded = false
-                                        }, colors = MenuDefaults.itemColors(textColor = bgAccent))
-
-                                        DropdownMenuItem(text = { Text("Months") }, onClick = {
-                                            unit = "Months"
-                                            inputExpanded = false
-                                        }, colors = MenuDefaults.itemColors(textColor = bgAccent))
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            Button(
-                                onClick = {
-                                    if (locationUtils.hasLocationPermission(context)){
-                                       locationUtils.requestLocationUpdates(viewModel)
-                                        navController.navigate("LocationScreen"){
-                                            this.launchSingleTop = true
-                                        }
-                                    } else {
-                                        requestPermissionLauncher.launch(
-                                            arrayOf(
-                                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                                                Manifest.permission.ACCESS_FINE_LOCATION
-                                            )
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = bgAccent,
-                                    contentColor = fgAccent
-                                )
-                            ){
-                                Text("Open Maps")
-                            }
-
-                        }
-                    },
-                    containerColor = fgAccent
+                    isEditingForm = editingId != null
                 )
             }
 
             Box (modifier = Modifier.fillMaxWidth()) {
                 Button(
-                    onClick = { showInput = true },
+                    onClick = {
+                        name = ""
+                        startTime = "Start"
+                        endTime = "End"
+                        startDate = null
+                        endDate = null
+                        editingId = null
+                        showInput = true
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = fgAccent,
@@ -348,6 +268,294 @@ fun Stride(
             }
         }
     }
+}
+
+@Composable
+fun StrideForm (
+    name: String,
+    viewModel: LocationViewModel,
+
+    startTime: String,
+    endTime: String,
+    pickingStart: Boolean,
+    showTimePicker: Boolean,
+    timePickerState: TimePickerState,
+
+    displayStart: String,
+    displayEnd: String,
+    showDatePicker: Boolean,
+    datePickerState: DateRangePickerState,
+
+    locationUtils: LocationUtils,
+    navController: NavController,
+    requestPermissionLauncher: ManagedActivityResultLauncher<Array<String>, Map<String, Boolean>>,
+    context: Context,
+
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    onNameChange: (it: String) -> Unit,
+    updateShowTimePicker: (state: Boolean) -> Unit,
+    updatePickingStart: (state: Boolean) -> Unit,
+    updateShowDatePicker: (state: Boolean) -> Unit,
+
+    updateStartTime: (value: String) -> Unit,
+    updateEndTime: (value: String) -> Unit,
+    updateStartDate: (value: Long?) -> Unit,
+    updateEndDate: (value: Long?) -> Unit,
+
+    isEditingForm: Boolean = false
+){
+    val bgAccent = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
+    val fgAccent = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            Row {
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = fgAccent,
+                        contentColor = bgAccent
+                    )
+                ){
+                    Text("Cancel")
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Button(
+                    onClick = {
+                        if (name.isNotBlank()){
+                            onConfirm()
+                            onDismiss()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = fgAccent,
+                        contentColor = bgAccent
+                    )
+                ) {
+                    Text(if(!isEditingForm) "Add" else "Update")
+                }
+            }
+        },
+        title = {
+            Text(
+                if(!isEditingForm) "Add Stride" else "Update Stride",
+                modifier = Modifier.padding(bottom = 6.dp),
+                fontWeight = FontWeight.Bold,
+                color = bgAccent,
+            )
+        },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = onNameChange,
+                    singleLine = true,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = fgAccent,
+                        unfocusedContainerColor = fgAccent,
+                        focusedTextColor = bgAccent,
+                        unfocusedTextColor = bgAccent,
+                        focusedBorderColor = bgAccent,
+                        unfocusedBorderColor = bgAccent,
+                        cursorColor = bgAccent,
+                        focusedPlaceholderColor = Color.Gray,
+                        unfocusedPlaceholderColor = Color.Gray
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row (
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(modifier = Modifier
+                        .weight(0.7f)
+                        .height(47.dp)) {
+                        Button(
+                            onClick = {
+                                updateShowTimePicker(true)
+                                updatePickingStart(true)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = bgAccent,
+                                contentColor = if (isSystemInDarkTheme()) Color(bgLight) else Color(bgDark)
+                            )
+                        ){
+                            Text(startTime)
+                            Icon(
+                                Icons.Default.ArrowDropDown,
+                                contentDescription = "Arrow Down"
+                            )
+                        }
+                    }
+
+                    Box(modifier = Modifier
+                        .weight(0.7f)
+                        .height(47.dp)) {
+                        Button(
+                            onClick = {
+                                updateShowTimePicker(true)
+                                updatePickingStart(false)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = bgAccent,
+                                contentColor = if (isSystemInDarkTheme()) Color(bgLight) else Color(bgDark)
+                            )
+                        ){
+                            Text(endTime)
+                            Icon(
+                                Icons.Default.ArrowDropDown,
+                                contentDescription = "Arrow Down"
+                            )
+                        }
+                    }
+
+                    if (showTimePicker) {
+                        AlertDialog(
+                            onDismissRequest = { updateShowTimePicker(false) },
+                            title = {
+                                Text(if (pickingStart) "Start time" else "End time", color = bgAccent)
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        val hour = timePickerState.hour
+                                        val minute = timePickerState.minute
+
+                                        val twelveHour = if (hour % 12 == 0) 12 else hour % 12
+                                        val meridiem = if (hour < 12) "AM" else "PM"
+                                        val formattedTime = "$twelveHour:${minute.toString().padStart(2, '0')} $meridiem"
+                                        if (pickingStart) updateStartTime(formattedTime) else updateEndTime(formattedTime)
+                                        updateShowTimePicker(false)
+                                    }
+                                ){
+                                    Text("OK", color = bgAccent)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = { updateShowTimePicker(false) }
+                                ){
+                                    Text("Cancel", color = bgAccent)
+                                }
+                            },
+                            text = {
+                                TimePicker(
+                                    state = timePickerState,
+                                    colors = TimePickerDefaults.colors(
+                                        containerColor = fgAccent,
+
+                                        clockDialColor = bgAccent,
+                                        clockDialSelectedContentColor = bgAccent,
+                                        clockDialContentColor = fgAccent,
+                                        selectorColor = fgAccent,
+
+                                        timeSelectorSelectedContainerColor = bgAccent,
+                                        timeSelectorContainerColor = bgAccent.copy(alpha = 0.15f),
+                                        timeSelectorSelectedContentColor = fgAccent,
+                                        timeSelectorContentColor = bgAccent,
+
+                                        periodSelectorBorderColor = bgAccent,
+                                        periodSelectorSelectedContainerColor = bgAccent,
+                                        periodSelectorContainerColor = fgAccent,
+                                        periodSelectorSelectedContentColor = fgAccent,
+                                        periodSelectorContentColor = bgAccent
+                                    )
+                                )
+                            },
+                            containerColor = fgAccent
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Box {
+                    Button(
+                        onClick = {updateShowDatePicker(true)},
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = bgAccent,
+                            contentColor = if (isSystemInDarkTheme()) Color(bgLight) else Color(bgDark)
+                        )
+                    ){
+                        Text( if (displayStart.isNotBlank()) "$displayStart - $displayEnd" else "Select Date" )
+                        Icon(
+                            Icons.Default.ArrowDropDown,
+                            contentDescription = "Arrow Down"
+                        )
+                    }
+                }
+
+                if (showDatePicker){
+                    DatePickerDialog(
+                        onDismissRequest = {updateShowDatePicker(false)},
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    updateStartDate(datePickerState.selectedStartDateMillis)
+                                    updateEndDate(datePickerState.selectedEndDateMillis)
+                                    updateShowDatePicker(false)
+                                }
+                            ) {
+                                Text("OK")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {updateShowDatePicker(false)}) {
+                                Text("Cancel")
+                            }
+                        }
+                    ) {
+                        DateRangePicker(
+                            state = datePickerState,
+                            title = {
+                                Text("")
+                            },
+                            showModeToggle = false
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = {
+                        if (locationUtils.hasLocationPermission(context)){
+                            locationUtils.requestLocationUpdates(viewModel)
+                            navController.navigate("LocationScreen"){
+                                this.launchSingleTop = true
+                            }
+                        } else {
+                            requestPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                    Manifest.permission.ACCESS_FINE_LOCATION
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = bgAccent,
+                        contentColor = fgAccent
+                    )
+                ){
+                    Text("Open Maps")
+                }
+
+            }
+        },
+        containerColor = fgAccent
+    )
 }
 
 @Composable
@@ -367,28 +575,82 @@ fun ListColumn(
                 color = Color.Gray,
                 shape = RoundedCornerShape(8.dp)
             )
-            .padding(16.dp)
-        , horizontalArrangement = Arrangement.Absolute.SpaceBetween
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.Absolute.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)){
 
-            Text(
-                text = item.name,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Row {
-                Text(item.timestamp.toString())
-                Text(" " + item.unit)
+            Box (modifier = Modifier.padding(start = 5.dp)) {
+                Text(
+                    text = item.name,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if(!(item.startTime == "Start" || item.endTime == "End")) {
+                AssistChip(
+                    onClick = {},
+                    label = {
+                        Text(item.startTime + " - " + item.endTime)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.cm_time),
+                            contentDescription = "Time",
+                            tint = fgAccent,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize)
+                        )
+                    }
+                )
+            } else if ((item.startTime == "Start" && item.endTime != "End") || (item.startTime != "Start" && item.endTime == "End")){
+                AssistChip(
+                    onClick = {},
+                    label = {
+                        Text(if (item.startTime == "Start") item.endTime else item.startTime)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.cm_time),
+                            contentDescription = "Time",
+                            tint = fgAccent,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize)
+                        )
+                    }
+                )
+            }
+
+            if(!(item.startDate == null || item.endDate == null)) {
+
+                val isUnitRange = item.startDate == item.endDate
+
+                val dateFormat = SimpleDateFormat("dd-MM-yyyy", LocalLocale.current.platformLocale)
+                val displayStart = item.startDate.let { dateFormat.format(Date(it)) } ?: ""
+                val displayEnd = item.endDate.let { dateFormat.format(Date(it)) } ?: ""
+
+                AssistChip(
+                    onClick = {},
+                    label = {
+                        Text(if (!isUnitRange) "$displayStart - $displayEnd" else displayStart)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.cm_date),
+                            contentDescription = "Date",
+                            tint = fgAccent,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize)
+                        )
+                    }
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 5.dp)) {
                 Icon(
                     painter = painterResource(R.drawable.cm_location),
                     contentDescription = "Location",
                     tint =  fgAccent,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(AssistChipDefaults.IconSize)
                 )
 
                 Spacer(modifier = Modifier.width(6.dp))
@@ -401,122 +663,24 @@ fun ListColumn(
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically){
-            IconButton(onClick = onEditClick) {
+        Row {
+            IconButton(onClick = onEditClick, modifier = Modifier.size(35.dp)) {
                 Icon(
                     painter = painterResource(R.drawable.cm_edit),
-                    contentDescription = "Edit",
-                    tint =  fgAccent,
-                    modifier = Modifier.size(50.dp)
-                )
-            }
-            IconButton(onClick = onDeleteClick) {
-                Icon(
-                    painter = painterResource(R.drawable.cm_delete),
                     contentDescription = "Edit",
                     tint =  fgAccent,
                     modifier = Modifier.size(35.dp)
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun ItemEdit(item: StrideDataClass, onDismiss: () -> Unit, onEditComplete: (String, Int) -> Unit){
-
-    var editedName by remember { mutableStateOf(item.name) }
-    var editedQuantity by remember { mutableStateOf(item.timestamp.toString()) }
-
-    val bgAccent = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
-    val fgAccent = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
-
-    if (item.isEditing){
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            confirmButton = {
-                Row {
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = fgAccent,
-                            contentColor = bgAccent
-                        )
-                    ){
-                        Text("Cancel")
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Button(
-                        onClick = {
-                            if (editedName.isNotBlank()){
-                                onEditComplete(editedName, editedQuantity.toIntOrNull() ?: 1)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = fgAccent,
-                            contentColor = bgAccent
-                        )
-                    ) {
-                        Text("Edit")
-                    }
-                }
-            },
-            title = {
-                Text(
-                    "Edit Stride",
-                    modifier = Modifier.padding(bottom = 6.dp),
-                    fontWeight = FontWeight.Bold,
-                    color = bgAccent,
+            IconButton(onClick = onDeleteClick, modifier = Modifier.size(35.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.cm_delete),
+                    contentDescription = "Edit",
+                    tint =  fgAccent,
+                    modifier = Modifier.size(26.dp)
                 )
-            },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = editedName,
-                        onValueChange = {editedName = it},
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = fgAccent,
-                            unfocusedContainerColor = fgAccent,
-                            focusedTextColor = bgAccent,
-                            unfocusedTextColor = bgAccent,
-                            focusedBorderColor = bgAccent,
-                            unfocusedBorderColor = bgAccent,
-                            cursorColor = bgAccent,
-                            focusedPlaceholderColor = Color.Gray,
-                            unfocusedPlaceholderColor = Color.Gray
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedTextField(
-                        value = editedQuantity,
-                        onValueChange = {editedQuantity = it},
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number
-                        ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = fgAccent,
-                            unfocusedContainerColor = fgAccent,
-                            focusedTextColor = bgAccent,
-                            unfocusedTextColor = bgAccent,
-                            focusedBorderColor = bgAccent,
-                            unfocusedBorderColor = bgAccent,
-                            cursorColor = bgAccent,
-                            focusedPlaceholderColor = Color.Gray,
-                            unfocusedPlaceholderColor = Color.Gray
-                        )
-                    )
-                }
-            },
-            containerColor = fgAccent
-        )
+            }
+        }
     }
 }
 
