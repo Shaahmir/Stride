@@ -53,6 +53,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DateRangePickerState
@@ -497,30 +498,64 @@ fun StrideForm (
 
                 if (showDatePicker){
                     DatePickerDialog(
-                        onDismissRequest = {updateShowDatePicker(false)},
+                        onDismissRequest = { updateShowDatePicker(false) },
                         confirmButton = {
                             TextButton(
                                 onClick = {
                                     updateStartDate(datePickerState.selectedStartDateMillis)
                                     updateEndDate(datePickerState.selectedEndDateMillis)
                                     updateShowDatePicker(false)
-                                }
+                                },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = bgAccent
+                                )
                             ) {
                                 Text("OK")
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = {updateShowDatePicker(false)}) {
+                            TextButton(
+                                onClick = {updateShowDatePicker(false)},
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = bgAccent
+                                )
+                            ) {
                                 Text("Cancel")
                             }
-                        }
+                        },
+                        colors = DatePickerDefaults.colors(
+                            containerColor = fgAccent
+                        )
                     ) {
                         DateRangePicker(
                             state = datePickerState,
                             title = {
                                 Text("")
                             },
-                            showModeToggle = false
+                            showModeToggle = false,
+                            colors = DatePickerDefaults.colors(
+                                containerColor = fgAccent,
+
+                                titleContentColor = bgAccent,
+                                headlineContentColor = bgAccent,
+                                weekdayContentColor = bgAccent,
+                                subheadContentColor = bgAccent,
+                                navigationContentColor = bgAccent,
+
+                                dayContentColor = bgAccent,
+                                disabledDayContentColor = bgAccent.copy(alpha = 0.38f),
+
+                                selectedDayContainerColor = bgAccent,
+                                selectedDayContentColor = fgAccent,
+
+                                todayContentColor = bgAccent,
+                                todayDateBorderColor = bgAccent,
+
+                                dayInSelectionRangeContainerColor = bgAccent.copy(alpha = 0.15f),
+                                dayInSelectionRangeContentColor = bgAccent,
+
+                                dividerColor = bgAccent.copy(alpha = 0.2f)
+                            )
                         )
                     }
                 }
