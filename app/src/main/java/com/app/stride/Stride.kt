@@ -2,7 +2,9 @@ package com.app.stride
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.icu.util.Calendar
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,6 +65,7 @@ import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.saveable.rememberSaveable
 import java.text.SimpleDateFormat
 import java.util.Date
 import androidx.compose.ui.platform.LocalLocale
@@ -81,7 +84,9 @@ data class StrideDataClass (
     val startDate: Long?,
     val endDate: Long?,
     val isEditing: Boolean = false,
-    var address: String = ""
+    var address: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 @Composable
@@ -101,7 +106,7 @@ fun Stride(
     var startDate by viewModel::startDate
     var endDate by viewModel::endDate
 
-    var showInput by remember { mutableStateOf(false) }
+    var showInput by rememberSaveable { mutableStateOf(false) }
 
     var showTimePicker by remember { mutableStateOf(false) }
     val currentTime = Calendar.getInstance()
@@ -122,7 +127,7 @@ fun Stride(
     val bgAccent = if (isSystemInDarkTheme()) Color(bgDark) else Color(bgLight)
     val fgAccent  = if (isSystemInDarkTheme()) Color(fgDark) else Color(fgLight)
 
-    var editingId by remember { mutableStateOf<Int?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val requestPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -185,8 +190,12 @@ fun Stride(
                                 endTime = item.endTime
                                 startDate = item.startDate
                                 endDate = item.endDate
+                                viewModel.address = item.address
                                 editingId = item.id
                                 showInput = true
+                                viewModel.pickedLocation = item.latitude?.let { lat ->
+                                    item.longitude?.let {lng -> LocationData(lat, lng)}
+                                }
                             },
                             {
                                 strides = strides.filter {it.id != item.id}
@@ -220,7 +229,7 @@ fun Stride(
                     onDismiss = { showInput = false; editingId = null },
                     onConfirm = {
                         if (editingId == null){
-                            viewModel.addStride("")
+                            viewModel.addStride()
                         } else {
                             strides = strides.map {
                                 if (it.id == editingId) it.copy(
@@ -228,7 +237,10 @@ fun Stride(
                                     startTime = startTime,
                                     endTime = endTime,
                                     startDate = startDate,
-                                    endDate = endDate
+                                    endDate = endDate,
+                                    address = viewModel.address,
+                                    latitude = viewModel.pickedLocation?.latitude ?: it.latitude,
+                                    longitude = viewModel.pickedLocation?.longitude ?: it.longitude
                                 ) else it
                             }
                         }
@@ -255,8 +267,10 @@ fun Stride(
                         endTime = "End"
                         startDate = null
                         endDate = null
+                        viewModel.address = ""
                         editingId = null
                         showInput = true
+                        viewModel.pickedLocation = null
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
@@ -564,6 +578,10 @@ fun StrideForm (
 
                 Button(
                     onClick = {
+                        if (!locationUtils.isLocationEnabled()){
+                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                            return@Button
+                        }
                         if (locationUtils.hasLocationPermission(context)){
                             locationUtils.requestLocationUpdates(viewModel)
                             navController.navigate("LocationScreen"){
@@ -584,7 +602,8 @@ fun StrideForm (
                         contentColor = fgAccent
                     )
                 ){
-                    Text("Open Maps")
+                    if (viewModel.address.isBlank()) Text("Open Maps")
+                    else Text(viewModel.address, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
             }

@@ -9,6 +9,7 @@ import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.content.getSystemService
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -53,6 +54,12 @@ class LocationUtils (val context: Context) {
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun isLocationEnabled(): Boolean {
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        return locationManager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ||
+                locationManager.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)
+    }
+
     fun reverseGeocoding(location: LocationData, onResult: (String) -> Unit) {
 
         val geocoder = Geocoder(context, Locale.getDefault())
@@ -68,12 +75,16 @@ class LocationUtils (val context: Context) {
                 }
             )
         } else {
-            val addresses = geocoder.getFromLocation(
-                location.latitude,
-                location.longitude,
-                1
-            )
-            onResult(addresses?.firstOrNull()?.getAddressLine(0) ?: "Address not found!")
+            try {
+                val addresses = geocoder.getFromLocation(
+                    location.latitude,
+                    location.longitude,
+                    1
+                )
+                onResult(addresses?.firstOrNull()?.getAddressLine(0) ?: "Address not found!")
+            } catch (e: Exception) {
+                onResult("Address not found!")
+            }
         }
     }
 }

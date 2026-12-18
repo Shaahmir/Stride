@@ -17,18 +17,23 @@ class LocationViewModel : ViewModel() {
 
     var strides by mutableStateOf(listOf<StrideDataClass>())
     var name by mutableStateOf("")
+    var address by mutableStateOf("")
     var startTime by mutableStateOf("Start")
     var endTime by mutableStateOf("End")
 
     var startDate by mutableStateOf<Long?>(null)
     var endDate by mutableStateOf<Long?>(null)
 
+    var pickedLocation by mutableStateOf<LocationData?>(null)
+
     fun updateLocation (newLocation: LocationData) {
         _location.value = newLocation
     }
 
-    fun addStride(address: String): Int {
+    fun addStride(): Int {
+
         val id = (strides.maxOfOrNull { it.id } ?: 0) + 1
+
         strides += StrideDataClass(
             id,
             name.ifBlank { "No name" },
@@ -36,34 +41,28 @@ class LocationViewModel : ViewModel() {
             endTime = endTime,
             startDate = startDate,
             endDate = endDate,
-            address = address
+            address = address,
+            latitude = pickedLocation?.latitude,
+            longitude = pickedLocation?.longitude
         )
+
         name = ""
         startTime = "Start"
         endTime = "End"
         startDate = null
         endDate = null
+        address = ""
+        pickedLocation = null
+
         return id
     }
 
-    fun fetchAddress (location: LocationData) {
-        val id = addStride("Finding location...")
-        viewModelScope.launch {
-            val address = try {
-                RetroFitClient.create()
-                    .getAddress(
-                        "${location.latitude},${location.longitude}",
-                        BuildConfig.GOOGLE_MAPS_API_KEY
-                    )
-                    .results.firstOrNull()?.formatted_address
-            } catch (e: Exception) {
-                Log.d("Geocoding", "${e.cause} ${e.message}")
-                null
-            }
-
-            strides = strides.map {
-                if (it.id == id){ it.copy(address = address ?: "No location provided!") }
-                else { it }
+    fun fetchAddress (location: LocationData, locationUtils: LocationUtils) {
+        address = "Finding location..."
+        pickedLocation = location
+        viewModelScope.launch () {
+            locationUtils.reverseGeocoding (location) { result ->
+                address = result
             }
         }
     }

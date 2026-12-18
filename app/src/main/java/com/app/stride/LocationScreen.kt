@@ -2,6 +2,7 @@ package com.app.stride
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -33,23 +34,25 @@ fun LocationScreen (location: LocationData, onSelect: (LocationData) -> Unit) {
         position = CameraPosition.fromLatLngZoom(userLocation.value, 10f)
     }
 
-    Box (modifier = Modifier.fillMaxSize().padding(10.dp).navigationBarsPadding()) {
+    Box (modifier = Modifier.fillMaxSize()) {
         GoogleMap (
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
+            contentPadding = PaddingValues(start = 10.dp, bottom = 25.dp),
             onMapClick = {userLocation.value = it},
-            uiSettings = MapUiSettings(zoomControlsEnabled = false
-            )
+            uiSettings = MapUiSettings(zoomControlsEnabled = false)
         ){
             Marker(state = remember (userLocation.value) {
                 MarkerState(position = userLocation.value)
             })
         }
 
-        Button (onClick = {
-            onSelect(LocationData(userLocation.value.latitude, userLocation.value.longitude))
-        },modifier = Modifier.align(Alignment.BottomEnd)
-        ) {
+        Button (
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 20.dp),
+            onClick = {
+                onSelect(LocationData(userLocation.value.latitude, userLocation.value.longitude))
+            }
+        ){
             Text ("Select Location")
         }
     }
